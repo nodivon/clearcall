@@ -91,6 +91,12 @@ class ProposalExamples(unittest.TestCase):
         self.assertIn("수동 확인 · 호출 보류", unconfirmed)
         self.assertNotIn("운영사 검토 순서", unconfirmed)
 
+    def test_nearest_truck_is_not_ready(self):
+        out = self.run_demo("--confirmed", "20:15", "--b-ready", "20:45")
+        self.assertIn("B → A → C    22:15", out)
+        self.assertIn("A → B → C    22:00", out)
+        self.assertIn("운영사 검토 순서    A → B → C", out)
+
     def test_delayed_truck_changes_recommendation(self):
         out = self.run_demo("--confirmed", "20:25", "--a-travel", "40")
         self.assertIn("운영사 검토 순서    B → C → A", out)

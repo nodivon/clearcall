@@ -33,9 +33,9 @@ def read_order(value):
     return order
 
 
-def show_scenario(title, release, travel_a, current_order="ABC", *, estimated=False):
+def show_scenario(title, release, travel_a, current_order="ABC", *, estimated=False, b_ready=0):
     print(f"\n{title}")
-    trucks = {"A": Truck("A", travel_a), "B": Truck("B", 5), "C": Truck("C", 20)}
+    trucks = {"A": Truck("A", travel_a), "B": Truck("B", 5, ready=b_ready), "C": Truck("C", 20)}
     candidates = []
     for order in permutations(trucks[name] for name in current_order):
         plan = schedule(order, release)
@@ -71,6 +71,8 @@ def main():
     timing.add_argument("--expected", type=read_clock, metavar="HH:MM",
                         help="퇴장 예상 시각으로 비교만 수행")
     parser.add_argument("--a-travel", type=int, metavar="분", help="차량 A의 이동시간")
+    parser.add_argument("--b-ready", type=read_clock, metavar="HH:MM",
+                        help="차량 B가 대기 장소에서 출발할 수 있는 가장 이른 시각")
     parser.add_argument("--order", type=read_order, help="현재 호출 순서 (기본 ABC)")
     args = parser.parse_args()
     if all(value is None for value in vars(args).values()):
@@ -88,6 +90,7 @@ def main():
         20 if args.a_travel is None else args.a_travel,
         args.order or "ABC",
         estimated=estimated,
+        b_ready=args.b_ready or 0,
     )
 
 
