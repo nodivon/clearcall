@@ -1,0 +1,14 @@
+name: Check ClearCall scenarios
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  scenarios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check proposal examples and dispatch constraints
+        run: python3 prototype/check_scenarios.py -v
+      - name: Run the default demonstration
+        run: python3 prototype/demo.py

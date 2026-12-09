@@ -1,5 +1,6 @@
-"""최종 기획안에 나온 차량 3대의 호출 순서를 비교한다. 외부 연결 없음."""
+"""기획안의 차량 3대를 비교하는 오프라인 시뮬레이션."""
 
+import argparse
 from itertools import permutations
 
 from schedule import Truck, schedule
@@ -10,14 +11,33 @@ RELEASE = 20 * 60 + 25
 
 
 def clock(minutes):
-    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+    day, minute = divmod(minutes, 24 * 60)
+    prefix = f"{day}일 후 " if day else ""
+    return f"{prefix}{minute // 60:02d}:{minute % 60:02d}"
 
 
-def show_scenario(title, release, travel_a):
+def read_clock(value):
+    try:
+        hour, minute = map(int, value.split(":"))
+    except ValueError:
+        raise argparse.ArgumentTypeError("시각은 HH:MM 형식으로 입력하세요.") from None
+    if not (0 <= hour < 24 and 0 <= minute < 60):
+        raise argparse.ArgumentTypeError("당일 00:00~23:59 범위로 입력하세요.")
+    return hour * 60 + minute
+
+
+def read_order(value):
+    order = value.upper()
+    if sorted(order) != list("ABC"):
+        raise argparse.ArgumentTypeError("A, B, C를 한 번씩 입력하세요. 예: BCA")
+    return order
+
+
+def show_scenario(title, release, travel_a, current_order="ABC", *, estimated=False):
     print(f"\n{title}")
-    trucks = (Truck("A", travel_a), Truck("B", 5), Truck("C", 20))
+    trucks = {"A": Truck("A", travel_a), "B": Truck("B", 5), "C": Truck("C", 20)}
     candidates = []
-    for order in permutations(trucks):
+    for order in permutations(trucks[name] for name in current_order):
         plan = schedule(order, release)
         if plan is None:
             print("수동 확인 · 호출 보류")
@@ -28,10 +48,14 @@ def show_scenario(title, release, travel_a):
         print(f"  {label}    {clock(plan.exit_time)}    {status}")
         candidates.append((label, plan))
 
-    # 동률이면 기존 A, B, C 순서로 생성한 후보 중 앞선 후보를 유지한다.
+    # permutations의 첫 후보가 현재 순서다. min은 동률인 첫 후보를 유지한다.
     label, best = min(candidates, key=lambda item: item[1].exit_time)
     if best.exit_time > DEADLINE:
         print(f"호출 보류 · 가장 이른 출차 {clock(best.exit_time)} · 일정 재협의")
+        return
+    if estimated:
+        print(f"예상 순서    {label}    예상 출차 {clock(best.exit_time)}")
+        print("호출 보류 · 현장에서 통로 확보를 확인한 뒤 다시 계산")
         return
     print(f"운영사 검토 순서    {label}")
     for slot in best.slots:
@@ -39,8 +63,33 @@ def show_scenario(title, release, travel_a):
               f"상차 {clock(slot.start_loading)}–{clock(slot.end_loading)}")
 
 
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    timing = parser.add_mutually_exclusive_group()
+    timing.add_argument("--confirmed", type=read_clock, metavar="HH:MM",
+                        help="가상 현장에서 확인한 통로 확보 시각")
+    timing.add_argument("--expected", type=read_clock, metavar="HH:MM",
+                        help="퇴장 예상 시각으로 비교만 수행")
+    parser.add_argument("--a-travel", type=int, metavar="분", help="차량 A의 이동시간")
+    parser.add_argument("--order", type=read_order, help="현재 호출 순서 (기본 ABC)")
+    args = parser.parse_args()
+    if all(value is None for value in vars(args).values()):
+        show_scenario("기본 사례 · 통로 확보 20:25", RELEASE, 20)
+        show_scenario("퇴장 지연 · 통로 확보 20:35", RELEASE + 10, 20)
+        show_scenario("도로 정체 · A의 접근시간 40분", RELEASE, 40)
+        show_scenario("현장 통로 상태 미확인", None, 20)
+        return
+    if args.a_travel is not None and args.a_travel < 0:
+        parser.error("--a-travel에는 0분 이상을 입력하세요.")
+    estimated = args.expected is not None
+    show_scenario(
+        "퇴장 예상에 따른 사전 비교" if estimated else "가상 현장 입력",
+        args.expected if estimated else args.confirmed,
+        20 if args.a_travel is None else args.a_travel,
+        args.order or "ABC",
+        estimated=estimated,
+    )
+
+
 if __name__ == "__main__":
-    show_scenario("기본 사례 · 통로 확보 20:25", RELEASE, 20)
-    show_scenario("퇴장 지연 · 통로 확보 20:35", RELEASE + 10, 20)
-    show_scenario("도로 정체 · A의 접근시간 40분", RELEASE, 40)
-    show_scenario("현장 통로 상태 미확인", None, 20)
+    main()

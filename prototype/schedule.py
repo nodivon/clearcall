@@ -37,9 +37,12 @@ def schedule(order: tuple[Truck, ...], release: Optional[int], exit_travel: int 
 
     slots = []
     bay_free = release
+    previous_departure = release
     for truck in order:
-        earliest_departure = max(release, truck.ready)
-        start = max(bay_free, earliest_departure + truck.travel)
+        # 도착 즉시 상차한다. 다음 차는 직전 차보다 먼저 출발할 수 없다.
+        depart = max(previous_departure, truck.ready, bay_free - truck.travel)
+        start = depart + truck.travel
         bay_free = start + truck.load
-        slots.append(Slot(truck.name, start - truck.travel, start, bay_free))
+        slots.append(Slot(truck.name, depart, start, bay_free))
+        previous_departure = depart
     return Schedule(tuple(slots), bay_free + exit_travel)
